@@ -45,6 +45,18 @@ curl --fail http://127.0.0.1:18265/api/auth/login \
 
 批准后可从 `GET /api/runs/{id}/release/pattern-catalog` 获取群组与异常分数目录。下游可按 `mode=all|routine|review` 筛选，并以 `limit` 和 `offset` 分页。每次分页都返回发布批次 SHA-256。
 
+## 装调岗升角试扫单
+
+装调岗按 `GET` 获得的获批流态图（即 `approve` 的发布批次）开单试扫。全部写操作只追加到同一账本，并以落账先后（`sweep_ledger.id`）为准；状态由账本回放得出，不缓存。
+
+1. 分析员从 `POST /api/sweep-orders` 领单，提交 `name`、获批批次 `pattern_run_id`、严格递增的计划角度 `angles` 与可选 `neighbors`。批次未获批返回 `pattern_not_approved`，门槛未达返回 `pattern_gate_not_met`。
+2. 每个计划角度按升扫 `up`、降扫 `down` 两向各报一次读数：`POST /api/sweep-orders/{id}/readings`，`reading` 字段与观测量一致。同角同向的新读数即复测，回放时替换旧读数。
+3. 两向读数落在同一获批流态时该步双向确认；否则挂起，补测任一向恢复确认后继续。相邻计划角度的同向测点在近邻图上各有边，确认步据此构成连续稳段。
+4. `POST /api/sweep-orders/{id}/advance` 走下一步，缺失双向确认或跨越稳段边界返回 `order_suspended` / `segment_break`。可带 `expected_position` 防止并发越位，落后时返回 `position_changed`。
+5. 审核员用 `POST /api/sweep-orders/{id}/reclassify` 改判某角流态，须为获批目录内的模式。改判对活态确认与未走步生效；已走角度保留各步原判。
+6. `GET /api/sweep-orders/{id}` 按单回读：`steps` 给出每步采用的两向读数、模式与获批版（`run_id`、`dataset_sha256`、`mode_catalog`）；`segments` 给出稳段，`verdicts` 给出各角活态判定，`ledger` 给出全部落账。
+
+
 ## 观测与算法
 
 每行均需提供批次内唯一的 `id`。范围、参数默认值和错误由 `/api/workflow` 与 API 共同约束。

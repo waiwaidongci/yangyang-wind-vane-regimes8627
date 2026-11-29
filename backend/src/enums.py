@@ -17,3 +17,15 @@ class RunState(StrEnum):
 class Verdict(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
+
+
+class SweepDirection(StrEnum):
+    UP = "up"
+    DOWN = "down"
+
+
+class SweepState(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    SUSPENDED = "suspended"
+    COMPLETED = "completed"
